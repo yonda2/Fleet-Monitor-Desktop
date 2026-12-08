@@ -57,3 +57,17 @@ GitHub Enterprise, предварительные версии и понижен
 Документация API:
 https://docs.github.com/en/rest/releases/releases#get-the-latest-release
 https://docs.github.com/en/rest/releases/assets
+
+
+## Automatic publication from this chat
+
+The attached main checkout is linked to yonda2/Fleet-Monitor-Desktop. Completed,
+checked changes are committed and pushed to main. Every push automatically builds
+and tests an installer, chooses the next patch version and publishes a stable
+GitHub Release. No manual tag or release creation is required for ordinary changes.
+An explicit newer vMAJOR.MINOR.PATCH tag remains available for a major/minor jump.
+The workflow avoids publishing obsolete main commits when a newer run is pending.
+
+Users install the current release once. Later, Update application downloads,
+verifies and installs a newer release, then restarts. The database stays separate
+from application files; any draft and a database backup are saved before updating.
