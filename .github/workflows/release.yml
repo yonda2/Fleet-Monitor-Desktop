@@ -1,37 +1,73 @@
 name: Build and publish Windows installer
 on:
   push:
-    tags:
-      - 'v[0-9]*'
+    branches: [main]
+    tags: ['v[0-9]*']
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: fleet-monitor-release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: windows-latest
     permissions:
       contents: write
-    env:
-      RELEASE_TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - name: Prepare version and update source
+      - name: Test release version rules
         shell: pwsh
+        run: .\tests\Release-Version.Tests.ps1
+      - name: Prepare version and update source
+        id: prepare
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if ($env:RELEASE_TAG -notmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Tag must look like v1.3.0' }
-          .\Set-Version.ps1 -Version $env:RELEASE_TAG.Substring(1)
+          $headers = @{Authorization=('Bearer ' + $env:GH_TOKEN);'User-Agent'='FleetMonitor-Release';Accept='application/vnd.github+json'}
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            if ($env:GITHUB_REF_NAME -ne 'main') { throw 'Automatic releases run from main only' }
+            $head = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $env:GITHUB_REPOSITORY + '/git/ref/heads/main') -Headers $headers
+            if ($head.object.sha -ne $env:GITHUB_SHA) {
+              'publish=false' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+              Write-Output 'A newer main commit exists; its run will publish the update.'
+              exit 0
+            }
+          }
+          $latestTag = $null
+          try {
+            $latest = Invoke-RestMethod -Uri ('https://api.github.com/repos/' + $env:GITHUB_REPOSITORY + '/releases/latest') -Headers $headers
+            $latestTag = $latest.tag_name
+          } catch { if ([int]$_.Exception.Response.StatusCode -ne 404) { throw } }
+          $source = [System.IO.File]::ReadAllText((Join-Path $env:GITHUB_WORKSPACE 'fleet-v1\src\AssemblyInfo.cs'))
+          $match = [regex]::Match($source,'AssemblyVersion\("([\d.]+)"\)')
+          if (-not $match.Success) { throw 'Source version is missing' }
+          $baseVersion = ([version]$match.Groups[1].Value).ToString(3)
+          $requestedTag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { $null }
+          . .\Release-Version.ps1
+          $version = Get-FleetReleaseVersion -BaseVersion $baseVersion -LatestTag $latestTag -RequestedTag $requestedTag
+          .\Set-Version.ps1 -Version $version
           @{ Repository = $env:GITHUB_REPOSITORY } | ConvertTo-Json | Set-Content -LiteralPath '.\fleet-v1\UpdateSource.json' -Encoding utf8
+          ('version=' + $version) | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          ('tag=v' + $version) | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          'publish=true' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
       - name: Build installer
+        if: steps.prepare.outputs.publish == 'true'
         shell: pwsh
         run: .\installer\Build-Setup.ps1
       - name: Test application and setup without changing runner installation
+        if: steps.prepare.outputs.publish == 'true'
         shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ steps.prepare.outputs.version }}
         run: |
-          $version = $env:RELEASE_TAG.Substring(1)
-          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $version + '.exe')
+          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $env:RELEASE_VERSION + '.exe')
           $appChecks = Join-Path $env:RUNNER_TEMP ('fleet-app-' + [guid]::NewGuid().ToString('N'))
           $app = Start-Process -FilePath '.\fleet-v1\build\FleetMonitor.exe' -ArgumentList @('--self-test',('"' + $appChecks + '"'),('"' + $setup + '"')) -Wait -PassThru -WindowStyle Hidden
           Get-Content -LiteralPath (Join-Path $appChecks 'test-results.txt')
@@ -41,15 +77,24 @@ jobs:
           Get-Content -LiteralPath (Join-Path $setupChecks 'setup-test-results.txt')
           if ($install.ExitCode -ne 0) { throw 'Setup checks failed' }
       - name: Publish release assets
+        if: steps.prepare.outputs.publish == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.prepare.outputs.version }}
+          RELEASE_TAG: ${{ steps.prepare.outputs.tag }}
         run: |
-          $version = $env:RELEASE_TAG.Substring(1)
-          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $version + '.exe')
+          if ($env:GITHUB_REF_TYPE -ne 'tag') {
+            $head = gh api ('repos/' + $env:GITHUB_REPOSITORY + '/git/ref/heads/main') --jq '.object.sha'
+            if ($LASTEXITCODE -ne 0) { throw 'Could not verify main before publication' }
+            if ($head -ne $env:GITHUB_SHA) { Write-Output 'Skipping superseded source; a newer main run will publish.'; exit 0 }
+          }
+          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $env:RELEASE_VERSION + '.exe')
           $checksum = $setup + '.sha256'
           $digest = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
           [System.IO.File]::WriteAllText($checksum,($digest + '  ' + [System.IO.Path]::GetFileName($setup) + "`n"))
-          gh release create $env:RELEASE_TAG $setup $checksum --verify-tag --generate-notes --title ('Fleet Connectivity Monitor ' + $version)
+          $arguments = @('release','create',$env:RELEASE_TAG,$setup,$checksum,'--target',$env:GITHUB_SHA,'--latest','--generate-notes','--title',('Fleet Connectivity Monitor ' + $env:RELEASE_VERSION))
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $arguments += '--verify-tag' }
+          gh @arguments
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

@@ -7,9 +7,10 @@ The .NET Framework C# compiler provided with Windows is used.
 Result: installer\build\FleetMonitor-Setup-<version>.exe.
 
 RELEASE
-Push a new numeric tag such as v1.3.0. The GitHub Actions workflow sets the
-version, builds the installer, runs isolated app and setup checks and publishes
-a stable GitHub Release. The release includes an EXE and SHA-256 checksum.
+Each push to main builds, checks and publishes a stable GitHub Release. The first
+release uses the source version; subsequent releases increment the latest patch
+version automatically. A numeric tag such as v1.3.0 can request a specific newer
+version. Superseded main runs skip publication. Releases include EXE and SHA-256.
 
 UPDATE CHANNEL
 https://github.com/yonda2/Fleet-Monitor-Desktop
