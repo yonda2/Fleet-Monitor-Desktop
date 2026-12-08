@@ -1,0 +1,55 @@
+name: Build and publish Windows installer
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - name: Prepare version and update source
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$') { throw 'Tag must look like v1.3.0' }
+          .\Set-Version.ps1 -Version $env:RELEASE_TAG.Substring(1)
+          @{ Repository = $env:GITHUB_REPOSITORY } | ConvertTo-Json | Set-Content -LiteralPath '.\fleet-v1\UpdateSource.json' -Encoding utf8
+      - name: Build installer
+        shell: pwsh
+        run: .\installer\Build-Setup.ps1
+      - name: Test application and setup without changing runner installation
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG.Substring(1)
+          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $version + '.exe')
+          $appChecks = Join-Path $env:RUNNER_TEMP ('fleet-app-' + [guid]::NewGuid().ToString('N'))
+          $app = Start-Process -FilePath '.\fleet-v1\build\FleetMonitor.exe' -ArgumentList @('--self-test',('"' + $appChecks + '"'),('"' + $setup + '"')) -Wait -PassThru -WindowStyle Hidden
+          Get-Content -LiteralPath (Join-Path $appChecks 'test-results.txt')
+          if ($app.ExitCode -ne 0) { throw 'Application checks failed' }
+          $setupChecks = Join-Path $env:RUNNER_TEMP ('fleet-setup-' + [guid]::NewGuid().ToString('N'))
+          $install = Start-Process -FilePath $setup -ArgumentList @('--self-test',('"' + $setupChecks + '"')) -Wait -PassThru -WindowStyle Hidden
+          Get-Content -LiteralPath (Join-Path $setupChecks 'setup-test-results.txt')
+          if ($install.ExitCode -ne 0) { throw 'Setup checks failed' }
+      - name: Publish release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $version = $env:RELEASE_TAG.Substring(1)
+          $setup = Join-Path $env:GITHUB_WORKSPACE ('installer\build\FleetMonitor-Setup-' + $version + '.exe')
+          $checksum = $setup + '.sha256'
+          $digest = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText($checksum,($digest + '  ' + [System.IO.Path]::GetFileName($setup) + "`n"))
+          gh release create $env:RELEASE_TAG $setup $checksum --verify-tag --generate-notes --title ('Fleet Connectivity Monitor ' + $version)
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
