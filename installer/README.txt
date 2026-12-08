@@ -24,7 +24,7 @@ Toa Payoh's OneWeb contradiction are retained. Known contradictions show warning
 The initial report date is the day of first launch, not the date of observation.
 
 WORKFLOW
-New Status Report > choose date > double-click cells to edit > Save Report.
+New Status Report > choose date > click a cell once to edit > Save Report.
 Use Overall override to select Auto or a manual overall status.
 Generate WhatsApp Report > Copy to Clipboard. Paste into WhatsApp yourself.
 Report History opens saved days and compares two reports.

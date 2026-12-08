@@ -54,7 +54,8 @@ namespace FleetMonitor {
    Find<ComboBox>("StatusFilter").ItemsSource=new[]{"All statuses","Online","Degraded","Offline","Unknown"};Find<ComboBox>("StatusFilter").SelectedIndex=0;
    Find<ComboBox>("StatusFilter").SelectionChanged+=(s,e)=>Filter();Find<ComboBox>("ServiceFilter").SelectionChanged+=(s,e)=>Filter();
    Find<CheckBox>("ProblemsOnly").Checked+=(s,e)=>Filter();Find<CheckBox>("ProblemsOnly").Unchecked+=(s,e)=>Filter();
-   Find<DataGrid>("VesselsGrid").CellEditEnding+=(s,e)=>window.Dispatcher.BeginInvoke(new Action(()=>Safe(()=>{Commit();Filter();if(editing)ScheduleDraft();})),DispatcherPriority.Background);
+   SingleClickEditing.Attach(Find<DataGrid>("VesselsGrid"));
+   Find<DataGrid>("VesselsGrid").CellEditEnding+=(s,e)=>{if(editing)ScheduleDraft();};
    window.Closing+=OnClosing;
    autosave=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(700)};autosave.Tick+=(s,e)=>Safe(FlushDraft);
    ApplyTheme();LoadReport(reports.First());RefreshHistory();RefreshFleet();Page("Dashboard");
@@ -74,7 +75,7 @@ namespace FleetMonitor {
    if(name=="History") RefreshHistory(); if(name=="Fleet") RefreshFleet();
   }
   private void ApplyTheme() {
-   var colors=fleet.LightTheme?new Dictionary<string,string>{{"Bg","#F1F5FB"},{"Panel","#FFFFFF"},{"Input","#E7EEF8"},{"Text","#18263E"},{"Muted","#60728C"},{"Line","#DAE3EF"},{"ChangedBg","#DAEAFE"}}:new Dictionary<string,string>{{"Bg","#0D1424"},{"Panel","#151F32"},{"Input","#1D2B42"},{"Text","#E8EFFA"},{"Muted","#98ABC7"},{"Line","#2B3A52"},{"ChangedBg","#203957"}};
+   var colors=fleet.LightTheme?new Dictionary<string,string>{{"Bg","#F1F5FB"},{"Panel","#FFFFFF"},{"Input","#E7EEF8"},{"Text","#18263E"},{"Muted","#60728C"},{"Line","#DAE3EF"},{"ChangedBg","#DAEAFE"},{"CellHover","#E0ECFF"},{"CellSelected","#D4E5FF"}}:new Dictionary<string,string>{{"Bg","#0D1424"},{"Panel","#151F32"},{"Input","#1D2B42"},{"Text","#E8EFFA"},{"Muted","#98ABC7"},{"Line","#2B3A52"},{"ChangedBg","#203957"},{"CellHover","#243C5A"},{"CellSelected","#294569"}};
    foreach(var c in colors) window.Resources[c.Key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(c.Value));
    Find<Button>("ThemeButton").Content=fleet.LightTheme?"Switch to dark theme":"Switch to light theme";
    StatusBrush.Light=fleet.LightTheme;Page(currentPage);if(rows!=null)UpdateMetrics();
@@ -149,7 +150,7 @@ namespace FleetMonitor {
   }
   private void Filter() {
    if(loading || rows==null)return;var view=CollectionViewSource.GetDefaultView(rows);if(view==null)return;
-   var grid=Find<DataGrid>("VesselsGrid"); if(grid.Items is IEditableCollectionView && ((IEditableCollectionView)grid.Items).IsEditingItem)return;
+   var grid=Find<DataGrid>("VesselsGrid"); if(grid.Items is IEditableCollectionView && ((IEditableCollectionView)grid.Items).IsEditingItem){Commit();if(((IEditableCollectionView)grid.Items).IsEditingItem)return;}
    string query=Find<TextBox>("SearchBox").Text.Trim(),status=Find<ComboBox>("StatusFilter").SelectedItem as string,svc=Find<ComboBox>("ServiceFilter").SelectedItem as string;
    bool only=Find<CheckBox>("ProblemsOnly").IsChecked==true;
    view.Filter=obj=>{var row=(VesselRow)obj;return row.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0 && (status==null || status=="All statuses" || status==row.Overall) && (!only || Logic.Problem(row.Overall) || row.Data.Services.Values.Any(Logic.Bad)) && (svc==null || svc=="All services" || Logic.Bad(row[svc.Substring("Unavailable: ".Length)]));};
@@ -175,9 +176,9 @@ namespace FleetMonitor {
    string date=chosen.Value.ToString("yyyy-MM-dd");
    if(reports.Any(r=>r.Date==date)) {MessageBox.Show(window,"A report already exists for this date. Open it in Report History and choose Edit report.","Date already used");UpdateControls();return;}
    var report=Logic.NewReport(fleet,reports.FirstOrDefault(),date);editing=true;isNew=true;dirty=true;LoadReport(report);Page("Dashboard");ScheduleDraft();
-   SetFooter("New report copied from "+(reports.Count==0?"fleet configuration":reports[0].Date)+". Double-click a cell to edit; use Overall override for manual status.");
+   SetFooter("New report copied from "+(reports.Count==0?"fleet configuration":reports[0].Date)+". Click a cell to edit; use Overall override for manual status.");
   }
-  private void EditReport() {editing=true;isNew=false;dirty=false;original=Codec.Clone(current);UpdateControls();SetFooter("Editing "+current.Date+". Double-click cells to edit. Auto calculates overall status; a manual override takes precedence.");}
+  private void EditReport() {editing=true;isNew=false;dirty=false;original=Codec.Clone(current);UpdateControls();SetFooter("Editing "+current.Date+". Click cells to edit. Auto calculates overall status; a manual override takes precedence.");}
   private bool SaveReport() {
    if(!editing)return true;Commit();
    if(!isNew && MessageBox.Show(window,"Save changes to the existing report for "+current.Date+"? Other dates will remain unchanged.","Update historical report",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;

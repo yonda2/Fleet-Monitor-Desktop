@@ -64,6 +64,7 @@ namespace FleetMonitor {
     Check(Program.DatabasePath(appRoot,directory)==Path.Combine(appRoot,"Data","fleet.db"),"portable data path retained");
     File.WriteAllText(Path.Combine(appRoot,"installed.mode"),"1");Check(Program.DatabasePath(appRoot,directory)==Path.Combine(directory,"Fleet Connectivity Monitor","Data","fleet.db"),"installed data separate from binaries");
     checks+=UpdateTests.Run(directory,setupPath);
+    checks+=SingleClickEditingTests.Run();
     File.WriteAllText(log,"PASS: "+checks+" checks\r\n"+DateTime.Now.ToString("s"),new UTF8Encoding(true));return 0;
    } catch(Exception ex) {File.WriteAllText(log,ex.ToString(),new UTF8Encoding(true));return 1;}
   }

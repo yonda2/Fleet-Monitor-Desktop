@@ -33,7 +33,7 @@ Online / OW not delivered сохранено и отмечается преду�
 автоматическая проверка текущей связи.
 
 Для ежедневной работы:
-New Status Report → дата → изменить ячейки двойным нажатием → Save Report.
+New Status Report → дата → изменить ячейки одним нажатием → Save Report.
 Generate WhatsApp Report → Copy to Clipboard → вставить в WhatsApp вручную.
 
 Установщик сохраняет программу отдельно от базы:
