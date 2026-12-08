@@ -126,53 +126,64 @@ namespace FleetMonitor {
   public void Dispose(){client.Dispose();}
  }
  public sealed class UpdatesWindow {
-  private Window dialog;private TextBlock status;private TextBox notes;private ProgressBar progress;private Button action;private UpdateClient client;private CancellationTokenSource cancel=new CancellationTokenSource();
-  private AvailableUpdate available;private string installer,repository,directory;private bool busy,installed;private Action<AvailableUpdate,string> launch;
+  private Window dialog;private TextBlock status,heading,version,mark;private ProgressBar progress;private Button action,close;private UpdateClient client;private CancellationTokenSource cancel=new CancellationTokenSource();
+  private Grid spinner;private Border resultIcon;private System.Windows.Media.RotateTransform rotation;
+  private AvailableUpdate available;private string installer,repository,directory;private bool busy,installed,closed;private Action<AvailableUpdate,string> launch;
   public UpdatesWindow(Window owner,string repo,string updateDirectory,bool canInstall,Action<AvailableUpdate,string> install) {
    repository=repo;directory=updateDirectory;installed=canInstall;launch=install;client=new UpdateClient();
-   dialog=new Window{Owner=owner,Title="Fleet Monitor updates",Width=650,Height=560,MinWidth=600,MinHeight=500,WindowStartupLocation=WindowStartupLocation.CenterOwner,Resources=owner.Resources,Background=(System.Windows.Media.Brush)owner.Resources["Bg"],Foreground=(System.Windows.Media.Brush)owner.Resources["Text"],FontFamily=new System.Windows.Media.FontFamily("Segoe UI"),FontSize=13};
-   var dock=new DockPanel{Margin=new Thickness(24)};dialog.Content=dock;
-   var bottom=new StackPanel{Margin=new Thickness(0,14,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);dock.Children.Add(bottom);
-   progress=new ProgressBar{Height=7,Minimum=0,Maximum=100,Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,14)};bottom.Children.Add(progress);
-   var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};bottom.Children.Add(buttons);
-   var close=new Button{Content="Close",IsCancel=true};action=new Button{Content="Retry update"};buttons.Children.Add(close);buttons.Children.Add(action);
-   var top=new StackPanel{Margin=new Thickness(0,0,0,16)};DockPanel.SetDock(top,Dock.Top);dock.Children.Add(top);
-   top.Children.Add(new TextBlock{Text="Application updates",FontSize=24,FontWeight=FontWeights.SemiBold});
-   top.Children.Add(new TextBlock{Text="Installed version: "+Assembly.GetExecutingAssembly().GetName().Version.ToString(3),Margin=new Thickness(0,10,0,8)});
-   top.Children.Add(new TextBlock{Text=string.IsNullOrWhiteSpace(repo)?"Update source is not configured yet.":"Source: https://github.com/"+repo,TextWrapping=TextWrapping.Wrap});
-   status=new TextBlock{Text="A newer version will be downloaded and installed, then the application will restart. Your reports stay on this computer.",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,14,0,0)};top.Children.Add(status);
-   notes=new TextBox{Text="Release notes will appear here.",IsReadOnly=true,TextWrapping=TextWrapping.Wrap,AcceptsReturn=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(12)};dock.Children.Add(notes);
+   dialog=new Window{Owner=owner,Title="Application updates",Width=560,Height=440,MinWidth=500,MinHeight=400,WindowStartupLocation=WindowStartupLocation.CenterOwner,Resources=owner.Resources,Background=(System.Windows.Media.Brush)owner.Resources["Bg"],Foreground=(System.Windows.Media.Brush)owner.Resources["Text"],FontFamily=new System.Windows.Media.FontFamily("Segoe UI"),FontSize=13};
+   var dock=new DockPanel{Margin=new Thickness(28)};dialog.Content=dock;
+   var bottom=new StackPanel{Margin=new Thickness(0,16,0,0)};DockPanel.SetDock(bottom,Dock.Bottom);dock.Children.Add(bottom);
+   progress=new ProgressBar{Height=6,Minimum=0,Maximum=100,Visibility=Visibility.Collapsed,Margin=new Thickness(0,0,0,20)};bottom.Children.Add(progress);
+   var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center};bottom.Children.Add(buttons);
+   close=new Button{Content="Close",IsCancel=true,MinWidth=110};action=new Button{Content="Try again",Visibility=Visibility.Collapsed};buttons.Children.Add(close);buttons.Children.Add(action);
+   var hero=new StackPanel{VerticalAlignment=VerticalAlignment.Center};dock.Children.Add(hero);
+   var icon=new Grid{Width=80,Height=80,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,22)};hero.Children.Add(icon);
+   spinner=new Grid();icon.Children.Add(spinner);
+   var track=new System.Windows.Shapes.Ellipse{Width=64,Height=64,StrokeThickness=4};track.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Line");spinner.Children.Add(track);
+   rotation=new System.Windows.Media.RotateTransform(0,40,40);
+   spinner.Children.Add(new System.Windows.Shapes.Path{Data=System.Windows.Media.Geometry.Parse("M 40,8 A 32,32 0 1 1 8,40"),Stroke=Brush("#4E91FF"),StrokeThickness=4,StrokeStartLineCap=System.Windows.Media.PenLineCap.Round,StrokeEndLineCap=System.Windows.Media.PenLineCap.Round,RenderTransform=rotation});
+   mark=new TextBlock{FontFamily=new System.Windows.Media.FontFamily("Segoe UI Symbol"),FontSize=46,FontWeight=FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+   resultIcon=new Border{CornerRadius=new CornerRadius(40),Visibility=Visibility.Collapsed,Child=mark};icon.Children.Add(resultIcon);
+   heading=new TextBlock{Text="Checking for updates",FontSize=25,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap};hero.Children.Add(heading);
+   status=new TextBlock{Text="Please wait while we check for the latest version.",TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,LineHeight=22,Margin=new Thickness(14,12,14,0)};status.SetResourceReference(TextBlock.ForegroundProperty,"Muted");hero.Children.Add(status);
+   version=new TextBlock{Text="Version "+Assembly.GetExecutingAssembly().GetName().Version.ToString(3),TextAlignment=TextAlignment.Center,FontSize=12,Margin=new Thickness(0,16,0,0)};version.SetResourceReference(TextBlock.ForegroundProperty,"Muted");hero.Children.Add(version);
    close.Click+=(s,e)=>dialog.Close();action.Click+=async(s,e)=>await Act();
    dialog.Loaded+=async(s,e)=>await Act();
-   dialog.Closed+=(s,e)=>{cancel.Cancel();if(!busy)client.Dispose();};
+   dialog.Closed+=(s,e)=>{closed=true;StopSpinner();cancel.Cancel();if(!busy)client.Dispose();};
+  }
+  private System.Windows.Media.Brush Brush(string color){return new System.Windows.Media.SolidColorBrush((System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(color));}
+  private void StartSpinner(string title,string message) {
+   heading.Text=title;status.Text=message;spinner.Visibility=Visibility.Visible;resultIcon.Visibility=Visibility.Collapsed;action.Visibility=Visibility.Collapsed;close.Content="Cancel";
+   rotation.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,new System.Windows.Media.Animation.DoubleAnimation(0,360,TimeSpan.FromSeconds(1)){RepeatBehavior=System.Windows.Media.Animation.RepeatBehavior.Forever});
+  }
+  private void StopSpinner(){rotation.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,null);}
+  private void ShowResult(bool success,string title,string message) {
+   StopSpinner();spinner.Visibility=Visibility.Collapsed;progress.Visibility=Visibility.Collapsed;resultIcon.Visibility=Visibility.Visible;
+   mark.Text=success?"✓":"!";mark.Foreground=Brush(success?"#20A67A":"#BA8527");resultIcon.Background=Brush(success?"#2020A67A":"#20BA8527");
+   heading.Text=title;status.Text=message;action.Visibility=success?Visibility.Collapsed:Visibility.Visible;close.Content=success?"Done":"Close";close.IsDefault=success;
+   resultIcon.BeginAnimation(UIElement.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0,1,TimeSpan.FromMilliseconds(180)));
   }
   public void Show(){dialog.ShowDialog();}
   private async Task Act() {
    if(busy)return;
-   if(installer!=null) {
-    try {UpdateRules.VerifyInstaller(installer,available);
-     launch(available,installer);dialog.Close();
-    }catch(Exception e){MessageBox.Show(dialog,e.Message,"Update could not start",MessageBoxButton.OK,MessageBoxImage.Error);}return;
-   }
    busy=true;action.IsEnabled=false;
    try {
-    if(available==null) {
-     if(string.IsNullOrWhiteSpace(repository))throw new IOException("The GitHub repository has not been configured for this build yet.");
-     status.Text="Checking the latest published GitHub release…";available=await client.Latest(repository,Assembly.GetExecutingAssembly().GetName().Version,cancel.Token);
-     if(available==null){status.Text="You are using the latest available version.";notes.Text="No newer stable release was found.";return;}
-     notes.Text=available.Notes.Length==0?"No release notes were provided.":available.Notes;
-     status.Text="Version "+available.Label+" is available."+(installed?" Download it to continue.":" Automatic installation is available in the installed edition; this portable copy will keep its database unchanged.");
-     if(!installed){action.Content="Check again";available=null;return;}
-    }
-    if(installed) {
-     status.Text="Downloading version "+available.Label+"…";progress.Visibility=Visibility.Visible;
-     installer=await client.Download(available,directory,new Progress<int>(v=>{progress.Value=v;}),cancel.Token);
-     status.Text="Download verified. Backing up reports and starting the update…";
-     UpdateRules.VerifyInstaller(installer,available);launch(available,installer);dialog.Close();
-    }
-   }catch(OperationCanceledException){if(!cancel.IsCancellationRequested)status.Text="The update request timed out. Try again.";}
-   catch(Exception e){status.Text="Update unavailable: "+e.Message;}
+    if(installer!=null){UpdateRules.VerifyInstaller(installer,available);launch(available,installer);dialog.Close();return;}
+    StartSpinner("Checking for updates","Please wait while we check for the latest version.");
+    if(string.IsNullOrWhiteSpace(repository))throw new IOException("Update source is not configured.");
+    var elapsed=Stopwatch.StartNew();available=await client.Latest(repository,Assembly.GetExecutingAssembly().GetName().Version,cancel.Token);
+    int delay=1100-(int)elapsed.ElapsedMilliseconds;if(delay>0)await Task.Delay(delay,cancel.Token);
+    if(available==null){ShowResult(true,"You're up to date","You have the latest version of Fleet Monitor.");return;}
+    if(!installed){ShowResult(false,"Update available","Version "+available.Label+" is available. Install the desktop edition to enable automatic updates.");available=null;return;}
+    StartSpinner("Downloading update","Getting version "+available.Label+" ready. Your reports will be kept.");progress.Value=0;progress.Visibility=Visibility.Visible;
+    installer=await client.Download(available,directory,new Progress<int>(v=>{if(!closed)progress.Value=v;}),cancel.Token);
+    heading.Text="Installing update";status.Text="Saving a backup of your reports. Fleet Monitor will restart shortly.";
+    UpdateRules.VerifyInstaller(installer,available);launch(available,installer);dialog.Close();
+   }catch(OperationCanceledException){if(!cancel.IsCancellationRequested)ShowResult(false,"Check timed out","We couldn't reach the update service. Please try again.");}
+   catch(Exception){if(!closed)ShowResult(false,"Couldn't complete the update","Please check your connection and try again later.");available=null;installer=null;}
    finally{busy=false;if(cancel.IsCancellationRequested)client.Dispose();else action.IsEnabled=true;}
   }
  }
+
 }

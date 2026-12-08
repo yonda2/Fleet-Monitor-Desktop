@@ -5,7 +5,7 @@ Node.js, or administrator rights are required on a standard Windows 11 system.
 Uses Windows' .NET Framework 4.8 and system SQLite.
 
 INSTALL
-Run FleetMonitor-Setup-1.2.0.exe, select Install, then Finish.
+Run FleetMonitor-Setup-1.2.2.exe, select Install, then Finish.
 An optional desktop shortcut and a Start menu shortcut are created.
 The application appears in Windows Settings > Apps > Installed apps.
 Installation is for the current Windows account only.

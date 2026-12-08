@@ -16,8 +16,8 @@
     <Button x:Name="NavHistory" Content="◷   Report History" Margin="0,0,0,10"/>
     <Button x:Name="NavFleet" Content="⚓   Fleet Management" Margin="0,0,0,10"/>
    </StackPanel>
-   <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom"><TextBlock Text="LOCAL WORKSPACE" Foreground="{DynamicResource Muted}" FontSize="10" Margin="0,0,0,12"/><TextBlock Text="●  Offline ready · SQLite" Foreground="#55D7B0" Margin="0,0,0,18"/>
-    <Button x:Name="ThemeButton" Content="Switch to light theme" Margin="0,0,0,10"/><Button x:Name="UpdateButton" Content="Update application" ToolTip="Check GitHub, download and install a newer version, then restart. Your report database is backed up first." Margin="0,0,0,10"/><Button x:Name="BackupButton" Content="Back up database" Margin="0,0,0,10"/><Button x:Name="RestoreButton" Content="Restore database" Margin="0,0,0,14"/><TextBlock Text="VERSION 1.2 · WINDOWS" FontSize="10" Foreground="{DynamicResource Muted}"/>
+   <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom"><TextBlock Text="LOCAL WORKSPACE" Foreground="{DynamicResource Muted}" FontSize="10" Margin="0,0,0,12"/>
+    <Button x:Name="ThemeButton" Content="Switch to light theme" Margin="0,0,0,10"/><Button x:Name="UpdateButton" Content="Update application" ToolTip="Check for updates, install a newer version and restart. Your reports are backed up first." Margin="0,0,0,10"/><Button x:Name="BackupButton" Content="Back up database" Margin="0,0,0,10"/><Button x:Name="RestoreButton" Content="Restore database" Margin="0,0,0,14"/><TextBlock Text="VERSION 1.2 · WINDOWS" FontSize="10" Foreground="{DynamicResource Muted}"/>
    </StackPanel><Grid/>
   </DockPanel></Border>
   <Grid Grid.Column="1" Margin="28,24,28,16"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>

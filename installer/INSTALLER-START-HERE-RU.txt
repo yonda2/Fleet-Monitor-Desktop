@@ -1,6 +1,6 @@
 Fleet Connectivity Monitor 1.2 — установщик
 
-Передайте человеку один файл FleetMonitor-Setup-1.2.0.exe.
+Передайте человеку один файл FleetMonitor-Setup-1.2.2.exe.
 На компьютере с Windows 11 x64:
 1. Запустить установщик.
 2. Нажать Install.

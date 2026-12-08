@@ -223,11 +223,11 @@ namespace FleetMonitor {
    if(dlg.ShowDialog(window)==true) {File.WriteAllText(dlg.FileName,Logic.Csv(current),new UTF8Encoding(true));SetFooter("CSV exported · "+dlg.FileName);}
   }
   private void Backup() {
-   Commit();if(editing){draftPending=true;FlushDraft();}var dlg=new SaveFileDialog{Filter="SQLite backup (*.db)|*.db",FileName="Fleet-Backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".db"};
+   Commit();if(editing){draftPending=true;FlushDraft();}var dlg=new SaveFileDialog{Filter="Fleet Monitor backup (*.db)|*.db",FileName="Fleet-Backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".db"};
    if(dlg.ShowDialog(window)==true) {store.Backup(dlg.FileName);SetFooter("Database backup saved · "+dlg.FileName);MessageBox.Show(window,"Backup completed. Includes saved reports, fleet settings and any autosaved draft.","Backup complete");}
   }
   private void Restore() {
-   var dlg=new OpenFileDialog{Filter="SQLite database (*.db)|*.db"};if(dlg.ShowDialog(window)!=true)return;
+   var dlg=new OpenFileDialog{Filter="Fleet Monitor backup (*.db)|*.db"};if(dlg.ShowDialog(window)!=true)return;
    if(Path.GetFullPath(dlg.FileName).Equals(dataPath,StringComparison.OrdinalIgnoreCase)){MessageBox.Show(window,"Choose a backup file, not the active database.");return;}
    Store.ValidateBackup(dlg.FileName);
    if(MessageBox.Show(window,"Replace the current database with this backup?\nAn automatic safety backup will be kept in the Backups folder. The current draft will be included in that safety copy.","Restore database",MessageBoxButton.YesNo,MessageBoxImage.Warning)!=MessageBoxResult.Yes)return;
