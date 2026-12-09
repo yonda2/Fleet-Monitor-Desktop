@@ -1,88 +1,98 @@
-FLEET CONNECTIVITY MONITOR 1.2 — INSTALLED EDITION
+FLEET CONNECTIVITY MONITOR 1.3 — WINDOWS DESKTOP
 
-Windows 11 x64. English interface and reports. No internet, Excel, Python,
-Node.js, or administrator rights are required on a standard Windows 11 system.
-Uses Windows' .NET Framework 4.8 and system SQLite.
+INITIAL INSTALLATION
+Run FleetMonitor-Setup-1.3.0.exe and choose Install, then Finish.
+Windows 11 x64, .NET Framework and Windows SQLite are used. No Excel, Python,
+Node.js, internet connection or administrator rights are needed for daily work.
+The interface and generated reports are in English.
 
-INSTALL
-Run FleetMonitor-Setup-1.2.2.exe, select Install, then Finish.
-An optional desktop shortcut and a Start menu shortcut are created.
-The application appears in Windows Settings > Apps > Installed apps.
-Installation is for the current Windows account only.
+MY VESSEL LISTS
+Open My vessel lists or Manage lists. Create one or more named lists, tick the
+vessels you manage, then Save & use list. Choose All vessels or a named list using
+the List selector. The active list is remembered on this computer/database.
+Dashboard counts, history counts, CSV and WhatsApp use this same scope. Empty lists
+stay empty and cannot expose the full fleet. Search/status/problem filters narrow
+the table only; WhatsApp/CSV still include every vessel in the selected list.
+Lists use stable vessel IDs, so renaming does not lose assignments. Archived ships
+remain available in historical scopes. Fleet Management maintains the full fleet.
+Selecting a list never deletes or alters other vessels in saved report snapshots.
 
-INITIAL FLEET — 31 VESSELS, IN THE SUPPLIED ORDER
-VIRENT, ONEIROI, BELLARIS, VERSA, CAUVERI, DAPHNE V, HORAE, SILVAR,
-ASTERI, TYCHE 1, ANAYA, APATE, AETHER, MANASLU, MISHELL, MYRA, GUANYIN,
-TOA PAYOH, BRIONT, TAGOR, ETHERA, NEMRUT, TASSOS, SAMOS, BOLU, ORINOCCO,
-THALATTA, ASTRAMARIS, LIRICA, PROSPERA, VALTOR.
+REPORTS AND HISTORY
+New Status Report selects a date, time (24-hour) and optional name. Multiple reports
+per day, including identical timestamps, have distinct IDs and never overwrite each
+other. New reports copy the nearest saved observation at or before their chosen
+time. A report before the earliest observation starts with Unknown service states.
+Fleet names, ordering, active vessels and equipment apply to newly created reports.
+Edit report enables single-click status dropdowns and text editors. Cell hover and
+selection highlights appear only while editing. Ctrl+S saves; Ctrl+Z / Ctrl+Y undo
+or redo committed changes. While typing, the text field keeps normal text undo.
+Esc cancels the active cell including its confirmation metadata. Unchanged editing
+sessions exit without a save prompt. A clear label distinguishes unsaved changes
+from an autosaved draft. Drafts autosave after around 0.7 seconds of inactivity.
+On close, save the report, keep the draft for recovery, or cancel.
 
-Previously supplied observations are retained for the original 11 vessels:
-4 Online, 7 Degraded. The additional 20 vessels have Unknown status and services.
-Source Online vessels without service detail retain Unknown services and a manual
-overall Online override. Myra's ambiguous Offline/Not Installed value and
-Toa Payoh's OneWeb contradiction are retained. Known contradictions show warnings.
-The initial report date is the day of first launch, not the date of observation.
+Every saved correction creates a new revision of that report. Report History opens
+individual date/time records, compares reports and lists saved revisions. Revisions
+can be viewed or compared. Restore as new revision appends another revision and
+retains all previous versions. Concurrent stale revisions cannot overwrite a newer
+save. Save the current report/draft before switching to another report.
 
-WORKFLOW
-New Status Report > choose date > click a cell once to edit > Save Report.
-Use Overall override to select Auto or a manual overall status.
-Generate WhatsApp Report > Copy to Clipboard. Paste into WhatsApp yourself.
-Report History opens saved days and compares two reports.
-One report per date; Edit report amends that date without keeping older revisions
-of the same date. New reports never overwrite another date.
-Fleet Management adds, renames, archives and reorders vessels; custom service
-types and equipment configuration apply to newly created reports.
-Export CSV opens in Excel. There is no native XLSX export in this version.
-Status entry is manual; the application does not poll vessel equipment.
+STATUS AND METRICS
+Overall status may be Auto or a manual override. Manual values are visibly marked.
+Hover the overall value or open vessel details to see the calculation explanation.
+Known discrepancies between a manual result and a calculated result are flagged;
+manual values are never silently reset. Source Online vessels without service
+detail keep their manual Online state and Unknown individual services.
+Auto excludes Not Installed services. All remaining Online => Online; all remaining
+unavailable => Offline; a known issue with another service available/unknown =>
+Degraded. Incomplete service information without a known issue => Unknown.
+Known availability = (Online + Degraded) / (Online + Degraded + Offline).
+Data coverage = known overall statuses / all vessels in the active list.
+Unknown is not silently treated as Offline. With no assessed vessels, availability
+shows a dash. Availability indicates some connectivity, not an SLA or full service.
+Unavailable counts include Offline, Degraded, Not Delivered, Offline/Not Installed.
 
-STORAGE
-Application files:
-%LOCALAPPDATA%\Programs\Fleet Connectivity Monitor
-Database:
-%LOCALAPPDATA%\Fleet Connectivity Monitor\Data\fleet.db
+VESSEL DETAILS
+Use the arrow beside the vessel name or Vessel details. The side panel shows the
+full location and remarks, overall explanation, equipment/service observations,
+last status changes, per-service issue duration, confirmation times and saved
+history. Edit location & remarks provides a full-size notes editor in edit mode.
+Confirm vessel marks its recorded states as reviewed without changing any status.
+Editing a service updates its confirmation time for the chosen report. Copying a
+report does not invent a new confirmation. Issue days count inclusive calendar
+days since continuous recorded failure of that particular service. They do not
+combine different service failures. Gaps between observations are unverified.
 
-The initial list is applied only when creating a new database. Reinstalling or
-updating replaces application files and retains existing reports, fleet changes,
-drafts and backups. A different setup's initial list does not replace working data.
-Uninstall removes program files and shortcuts; report data is always kept.
-Reinstalling after uninstall reopens those kept reports.
-Each Windows account / computer has its own independent database. No sync occurs.
+WHATSAPP AND CSV
+Generate WhatsApp Report opens a preview for the active vessel list, with a visible
+scope name and vessel count. Copy to Clipboard does not send messages. All Online
+ships are concise; others include service details, location and remarks. Data
+warnings remain visible. CSV exports the same list, including report date/time/name.
+CSV is UTF-8 with BOM for Excel; native XLSX export is not provided.
 
-GITHUB UPDATES
-Update application contacts the configured public GitHub repository only when
-requested. It checks the latest stable GitHub Release, displays release notes,
-and downloads the matching FleetMonitor-Setup-<version>.exe asset over HTTPS.
-The installer size, GitHub SHA-256 digest, product identity and file version are
-checked before it can run. Missing checksums or a failed check block installation.
-Offline use remains available; update checks require internet. No reports are sent.
-The update button checks, downloads, verifies, backs up the database, keeps the
-current draft, closes the app, installs the new version and restarts automatically.
-No extra installer steps are needed for updates. The first installation still
-uses Install and Finish. Updating retains the separate database; it does not merge
-or reset data. Source code is built on GitHub, not on the user's computer.
-Automatic update installation is supported at the standard installed location.
-Portable copies can check versions but require manual migration / installation.
-UpdateSource.json specifies the public repository; no GitHub token is stored.
-Private repositories and prereleases are not supported by this update channel.
-The publisher must publish a release before a new version can be detected.
+BACKUPS AND EXISTING DATABASES
+User data: %LOCALAPPDATA%\Fleet Connectivity Monitor\Data\fleet.db
+Program: %LOCALAPPDATA%\Programs\Fleet Connectivity Monitor
+The first successful user save per calendar day creates a consistent backup under
+Data\Backups\Daily. The newest 30 daily copies are retained. Manual, migration,
+restore and update backups are not deleted by that daily retention policy.
+If backup fails after a report save, the report remains saved and a warning appears.
+Back up database and Restore database remain available. Restore replaces the whole
+database, including lists and revisions; it does not merge independent databases.
+Legacy v1 databases are backed up before an atomic v2 migration. Original reports,
+vessel IDs, snapshots and drafts are retained. Legacy daily reports acquire an ID
+and time derived from their saved time (00:00:00 when unavailable). A first revision
+is created for each. Migration never reinitializes an existing fleet.
+Backups from v1 and v2 can be restored. Older app versions cannot read the v2 schema.
+Keep independent backups, and close the app before manually moving database files.
 
-Back up database exports the database; Restore database imports a compatible
-backup with a safety copy before replacement. This is also how to transfer an
-existing portable version's history. Restoring replaces the current database;
-it does not merge fleet lists or reports. The installer does not import a portable
-database automatically. Make backups before transferring data.
-
-Drafts autosave after about 0.7 seconds of inactivity. On close, save the report,
-keep a draft, or cancel. Recovery is offered at the next launch. One draft is kept.
-
-METRICS
-Availability = (Online + Degraded) / all vessels; Unknown counts in the denominator.
-Unavailable services include Offline, Degraded, Not Delivered, Offline/Not Installed.
-Not Installed services are excluded from automatic overall status calculation.
-Issue duration and last status change use recorded report observations, not live
-telemetry. Gaps are unverified. Filters affect the table; metrics / exports show
-the entire selected report. Blue rows indicate changes since the previous date.
-
-InitialFleet.json is a deployment template, not a working database. Do not change
-or remove installed.mode; it selects the separate user-data folder.
-Application data and backups are local, ordinary files and are not encrypted.
+UPDATES
+Update application checks the configured public release channel on request. A newer
+prebuilt installer is downloaded and checked by size, SHA-256, identity and version.
+The draft and a database backup are saved; the app updates and restarts automatically.
+Compilation happens on GitHub; users do not need developer tools. With no newer
+version, an animated check ends with a green checkmark and You're up to date.
+Repository URLs and implementation details are not shown in the update dialog.
+Uninstall and reinstall preserve user data. Computers/accounts do not synchronize.
+No automatic polling of vessel equipment is performed; observations are entered
+manually. Local databases and backups are ordinary files and are not encrypted.

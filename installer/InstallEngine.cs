@@ -18,7 +18,8 @@ namespace FleetSetup {
   public static InstallPaths Test(string root) {return new InstallPaths{App=Path.Combine(root,"Programs","Fleet Connectivity Monitor"),Data=Path.Combine(root,"UserData","Data"),DesktopLink=Path.Combine(root,"Desktop","Fleet Connectivity Monitor.lnk"),MenuLink=Path.Combine(root,"StartMenu","Fleet Connectivity Monitor.lnk"),Register=false};}
  }
  public static class Engine {
-  public const string Marker="FleetConnectivityMonitor:1";
+  public const string Marker="FleetConnectivityMonitor:2";
+  private static bool ManagedMarker(string marker){return marker==Marker||marker=="FleetConnectivityMonitor:1";}
   private const string RegistryPath="Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\FleetConnectivityMonitor";
   public static readonly string[] PayloadNames={"FleetMonitor.exe","FleetMonitor.exe.config","InitialFleet.json","installed.mode","README.txt","UpdateSource.json"};
   public static readonly string[] OwnedNames=PayloadNames.Concat(new[]{"Uninstall.exe"}).ToArray();
@@ -39,7 +40,7 @@ namespace FleetSetup {
    string full=Path.GetFullPath(paths.App);if(full==Path.GetPathRoot(full) || full.TrimEnd('\\').Length<12)throw new IOException("Invalid installation folder.");
    if(!Directory.Exists(full))return;
    if((File.GetAttributes(full)&FileAttributes.ReparsePoint)!=0)throw new IOException("The installation folder cannot be a symbolic link.");
-   if(Directory.EnumerateFileSystemEntries(full).Any() && (!File.Exists(Path.Combine(full,"installed.mode")) || File.ReadAllText(Path.Combine(full,"installed.mode")).Trim()!=Marker))throw new IOException("The installation folder contains files from another application. Please choose a different installation or contact support.");
+   if(Directory.EnumerateFileSystemEntries(full).Any() && (!File.Exists(Path.Combine(full,"installed.mode")) || !ManagedMarker(File.ReadAllText(Path.Combine(full,"installed.mode")).Trim())))throw new IOException("The installation folder contains files from another application. Please choose a different installation or contact support.");
   }
   public static void CheckRunning(InstallPaths paths) {
    string expected=Path.GetFullPath(Path.Combine(paths.App,"FleetMonitor.exe"));

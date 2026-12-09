@@ -47,11 +47,12 @@ namespace FleetMonitor {
    grid.Dispatcher.BeginInvoke(new Action(()=>{
     if(!IsCurrent(grid,cell))return;
     if(combo!=null) {
+     KeyEventHandler cancelEdit=(sender,key)=>{if(key.Key==Key.Escape&&IsCurrent(grid,cell)){grid.CancelEdit(DataGridEditingUnit.Cell);grid.CancelEdit(DataGridEditingUnit.Row);key.Handled=true;}};
      EventHandler closed=null;closed=(sender,args)=>{
-      combo.DropDownClosed-=closed;
+      combo.DropDownClosed-=closed;combo.PreviewKeyDown-=cancelEdit;
       grid.Dispatcher.BeginInvoke(new Action(()=>{if(IsCurrent(grid,cell)){grid.CommitEdit(DataGridEditingUnit.Cell,true);grid.CommitEdit(DataGridEditingUnit.Row,true);cell.Focus();}}),DispatcherPriority.Background);
      };
-     combo.DropDownClosed+=closed;combo.Focus();combo.IsDropDownOpen=true;
+     combo.PreviewKeyDown+=cancelEdit;combo.DropDownClosed+=closed;combo.Focus();combo.IsDropDownOpen=true;
     } else if(text!=null) {
      text.Focus();int position=text.GetCharacterIndexFromPoint(pointer.GetPosition(text),true);
      text.Select(position<0?text.Text.Length:position,0);

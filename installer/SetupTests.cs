@@ -38,7 +38,8 @@ namespace FleetSetup {
     Engine.Install(paths,false,self,0);Check(File.ReadAllBytes(config).SequenceEqual(payload["FleetMonitor.exe.config"]),"successful reinstall updates files");
     Check(File.Exists(paths.DesktopLink),"reinstall keeps existing desktop shortcut");
     bool noDowngrade=false;try{Engine.ApplyUpdate(paths,self);}catch(IOException){noDowngrade=true;}Check(noDowngrade,"unattended update rejects same or older version");
-    WriteOldAppFixture(paths.App);Engine.ApplyUpdate(paths,self);
+    WriteOldAppFixture(paths.App);File.WriteAllText(Path.Combine(paths.App,"installed.mode"),"FleetConnectivityMonitor:1");Engine.ApplyUpdate(paths,self);
+    Check(File.ReadAllText(Path.Combine(paths.App,"installed.mode"))==Engine.Marker,"upgrade accepts legacy installation and blocks incompatible old installers afterwards");
     Check(File.ReadAllBytes(Path.Combine(paths.App,"FleetMonitor.exe")).SequenceEqual(payload["FleetMonitor.exe"]),"unattended update replaces an older application");
     Check(File.ReadAllBytes(database).SequenceEqual(new byte[]{1,5,9,40,255}),"unattended update preserves database bytes");
     Check(File.Exists(paths.DesktopLink)&&File.Exists(paths.MenuLink),"unattended update retains installed shortcuts");

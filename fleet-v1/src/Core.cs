@@ -29,20 +29,14 @@ namespace FleetMonitor {
   public bool LightTheme { get; set; }
  }
  public class Snapshot {
-  public string VesselId { get; set; }
-  public string Name { get; set; }
-  public Dictionary<string,string> Services { get; set; }
-  public Dictionary<string,string> Equipment { get; set; }
-  public string Override { get; set; }
-  public string Location { get; set; }
-  public string Remarks { get; set; }
-  public Snapshot() { Services=new Dictionary<string,string>(); Equipment=new Dictionary<string,string>(); Override="Auto"; Location=""; Remarks=""; }
+  public string VesselId{get;set;}public string Name{get;set;}public Dictionary<string,string> Services{get;set;}public Dictionary<string,string> Equipment{get;set;}public string Override{get;set;}public string Location{get;set;}public string Remarks{get;set;}public Dictionary<string,string> VerifiedAt{get;set;}public string ReviewedAt{get;set;}
+  public Snapshot(){Services=new Dictionary<string,string>();Equipment=new Dictionary<string,string>();VerifiedAt=new Dictionary<string,string>();Override="Auto";Location="";Remarks="";ReviewedAt="";}
+  public void CopyFrom(Snapshot other){var copy=Codec.Clone(other);VesselId=copy.VesselId;Name=copy.Name;Services=copy.Services;Equipment=copy.Equipment;Override=copy.Override;Location=copy.Location;Remarks=copy.Remarks;VerifiedAt=copy.VerifiedAt??new Dictionary<string,string>();ReviewedAt=copy.ReviewedAt??"";}
  }
  public class Report {
-  public string Date { get; set; }
-  public string Saved { get; set; }
-  public List<string> Services { get; set; }
-  public List<Snapshot> Vessels { get; set; }
+  public string Id{get;set;}public string Date{get;set;}public string Time{get;set;}public string Title{get;set;}public string Created{get;set;}public int Revision{get;set;}public string Saved{get;set;}public List<string> Services{get;set;}public List<Snapshot> Vessels{get;set;}
+  [ScriptIgnore] public DateTime Timestamp{get{DateTime value;return DateTime.TryParseExact(Date+" "+(string.IsNullOrEmpty(Time)?"00:00:00":Time),"yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture,DateTimeStyles.None,out value)?value:DateTime.MinValue;}}
+  [ScriptIgnore] public string Label{get{return Date+" "+(Time??"00:00:00")+(string.IsNullOrWhiteSpace(Title)?"":" · "+Title);}}
  }
  public class Draft {
   public Report Report { get; set; }
@@ -52,13 +46,13 @@ namespace FleetMonitor {
   public FleetConfig Fleet {get;set;}
   public Report InitialReport {get;set;}
  }
- public static class Logic {
+ public static partial class Logic {
   public static readonly string[] Statuses={"Online","Degraded","Offline","Not Installed","Not Delivered","Unknown","Offline/Not Installed"};
   public static readonly string[] OverallChoices={"Auto","Online","Degraded","Offline","Unknown"};
   public static bool Bad(string s) { return s=="Offline" || s=="Degraded" || s=="Not Delivered" || s=="Offline/Not Installed"; }
   public static bool Problem(string s) { return s=="Degraded" || s=="Offline"; }
-  public static string Overall(Snapshot v) {
-   if(v.Override!="Auto" && !string.IsNullOrEmpty(v.Override)) return v.Override;
+  public static string Overall(Snapshot v){return v.Override!="Auto"&&!string.IsNullOrEmpty(v.Override)?v.Override:AutomaticOverall(v);}
+  public static string AutomaticOverall(Snapshot v) {
    var active=v.Services.Values.Where(s=>s!="Not Installed").ToList();
    if(active.Count==0 || active.All(s=>s=="Unknown")) return "Unknown";
    if(active.All(s=>s=="Offline" || s=="Not Delivered" || s=="Offline/Not Installed")) return "Offline";
@@ -73,10 +67,11 @@ namespace FleetMonitor {
    foreach(var svc in v.Services) {
     string eq; if(v.Equipment.TryGetValue(svc.Key,out eq) && (eq=="Not Installed" || eq=="Not Delivered") && svc.Value=="Online") warnings.Add(svc.Key+" is Online but equipment is "+eq+".");
    }
+   if(v.Override!="Auto" && AutomaticOverall(v)!="Unknown" && v.Override!=AutomaticOverall(v))warnings.Add("Manual "+v.Override+" differs from calculated "+AutomaticOverall(v)+".");
    return string.Join(" ",warnings);
   }
   public static string WhatsApp(Report r) {
-   var b=new StringBuilder(); b.AppendLine("Fleet Connectivity Report — "+r.Date); b.AppendLine();
+   var b=new StringBuilder(); b.AppendLine("Fleet Connectivity Report — "+r.Label); b.AppendLine();
    foreach(var v in r.Vessels) {
     string overall=Overall(v); string symbol=overall=="Online"?"🟢":overall=="Degraded"?"🟡":overall=="Offline"?"🔴":"⚪";
     b.Append(v.Name+" - "+symbol+" "+overall);
@@ -92,7 +87,8 @@ namespace FleetMonitor {
    return b.ToString();
   }
   public static Report NewReport(FleetConfig fleet,Report last,string date) {
-   var report=new Report { Date=date, Saved="", Services=fleet.Services.ToList(), Vessels=new List<Snapshot>() };
+   DateTime instant=date.Length==10?DateTime.ParseExact(date,"yyyy-MM-dd",CultureInfo.InvariantCulture).Add(DateTime.Now.TimeOfDay):DateTime.ParseExact(date,"yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture);
+   var report=new Report { Id=Guid.NewGuid().ToString("N"),Date=instant.ToString("yyyy-MM-dd"),Time=instant.ToString("HH:mm:ss"),Title="",Created=DateTime.UtcNow.ToString("o"),Revision=0,Saved="", Services=fleet.Services.ToList(), Vessels=new List<Snapshot>() };
    foreach(var vessel in fleet.Vessels.Where(v=>!v.Archived).OrderBy(v=>v.Order)) {
     Snapshot old=last==null?null:last.Vessels.FirstOrDefault(v=>v.VesselId==vessel.Id);
     var row=old==null?new Snapshot():Codec.Clone(old);
@@ -104,13 +100,13 @@ namespace FleetMonitor {
   }
   public static string Csv(Report report) {
    var rows=new List<List<string>>();
-   rows.Add(new List<string> { "Report Date","Vessel","Overall Status","Overall Override" }.Concat(report.Services).Concat(new[]{"Location","Remarks","Data Warning"}).ToList());
-   foreach(var v in report.Vessels) rows.Add(new List<string>{report.Date,v.Name,Overall(v),v.Override}.Concat(report.Services.Select(s=>v.Services.ContainsKey(s)?v.Services[s]:"Unknown")).Concat(new[]{v.Location,v.Remarks,Warning(v)}).ToList());
+   rows.Add(new List<string> { "Report Date","Report Time","Report Name","Vessel","Overall Status","Overall Override" }.Concat(report.Services).Concat(new[]{"Location","Remarks","Data Warning"}).ToList());
+   foreach(var v in report.Vessels) rows.Add(new List<string>{report.Date,report.Time,report.Title,v.Name,Overall(v),v.Override}.Concat(report.Services.Select(s=>v.Services.ContainsKey(s)?v.Services[s]:"Unknown")).Concat(new[]{v.Location,v.Remarks,Warning(v)}).ToList());
    return string.Join("\r\n",rows.Select(row=>string.Join(",",row.Select(x=>"\""+SafeCsv(x).Replace("\"","\"\"")+"\""))))+"\r\n";
   }
   private static string SafeCsv(string s) { s=s??""; string trimmed=s.TrimStart(); return trimmed.Length>0 && "=+-@\t\r".IndexOf(trimmed[0])>=0?"'"+s:s; }
   public static string Compare(Report a, Report b) {
-   var text=new StringBuilder("Report comparison: "+a.Date+" → "+b.Date+"\r\n\r\n"); int count=0;
+   var text=new StringBuilder("Report comparison: "+a.Label+" → "+b.Label+"\r\n\r\n"); int count=0;
    foreach(var now in b.Vessels) {
     var old=a.Vessels.FirstOrDefault(v=>v.VesselId==now.VesselId);
     if(old==null) { text.AppendLine(now.Name+": added to report"); count++; continue; }
@@ -132,23 +128,9 @@ namespace FleetMonitor {
    if(count==0) text.AppendLine("No changes."); return text.ToString();
   }
   public static string StatusKey(Snapshot row) { return Overall(row)+"|"+string.Join("|",row.Services.OrderBy(x=>x.Key).Select(x=>x.Key+"="+x.Value)); }
-  public static List<Report> Earlier(IEnumerable<Report> reports,Report current) { return reports.Where(r=>string.CompareOrdinal(r.Date,current.Date)<0).OrderByDescending(r=>r.Date).ToList(); }
+  public static List<Report> Earlier(IEnumerable<Report> reports,Report current){return reports.Where(r=>r.Id!=current.Id && (r.Timestamp<current.Timestamp || (r.Timestamp==current.Timestamp && string.CompareOrdinal(r.Created??"",current.Created??"")<0))).OrderByDescending(r=>r.Timestamp).ThenByDescending(r=>r.Created).ToList();}
  }
- public class VesselRow:INotifyPropertyChanged {
-  public Snapshot Data; public Action OnChanged; public bool Changed {get;set;}
-  public string IssueDays {get;set;} public string LastChange {get;set;}
-  public VesselRow(Snapshot data) { Data=data; }
-  public string Name {get {return Data.Name;}}
-  public string Overall {get {return Logic.Overall(Data);}}
-  public string Override {get {return Data.Override;} set {if(Data.Override!=value) {Data.Override=value; Notify();}}}
-  public string Location {get {return Data.Location;} set {if(Data.Location!=value) {Data.Location=value; Notify();}}}
-  public string Remarks {get {return Data.Remarks;} set {if(Data.Remarks!=value) {Data.Remarks=value; Notify();}}}
-  public string Warning {get {return Logic.Warning(Data);}}
-  public string this[string key] {get {return Data.Services.ContainsKey(key)?Data.Services[key]:"Unknown";} set {if(this[key]!=value) {Data.Services[key]=value; Notify();}}}
-  public event PropertyChangedEventHandler PropertyChanged;
-  private void Notify() { if(OnChanged!=null) OnChanged(); Refresh(); }
-  public void Refresh() { if(PropertyChanged!=null) PropertyChanged(this,new PropertyChangedEventArgs("")); }
- }
+
  public sealed class Sqlite:IDisposable {
   private IntPtr db;
   [DllImport("winsqlite3.dll",CharSet=CharSet.Unicode,CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open16(string path,out IntPtr handle);
@@ -170,71 +152,11 @@ namespace FleetMonitor {
     if(rc!=101) throw new IOException(Error()); return result;
    } finally {sqlite3_finalize(stmt);}
   }
+  [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern IntPtr sqlite3_backup_init(IntPtr destination,[MarshalAs(UnmanagedType.LPStr)]string destinationName,IntPtr source,[MarshalAs(UnmanagedType.LPStr)]string sourceName);
+  [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_backup_step(IntPtr backup,int pages);
+  [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_backup_finish(IntPtr backup);
+  public void BackupTo(string destination){using(var target=new Sqlite(destination)){IntPtr backup=sqlite3_backup_init(target.db,"main",db,"main");if(backup==IntPtr.Zero)throw new IOException(target.Error());int rc;try{var timer=System.Diagnostics.Stopwatch.StartNew();do{rc=sqlite3_backup_step(backup,-1);if(rc==5||rc==6)System.Threading.Thread.Sleep(50);else break;}while(timer.ElapsedMilliseconds<5000);}finally{sqlite3_backup_finish(backup);}if(rc!=101)throw new IOException("Could not create a consistent database backup.");}}
   public void Dispose() { if(db!=IntPtr.Zero) {sqlite3_close(db); db=IntPtr.Zero;} }
  }
- public sealed class Store:IDisposable {
-  private Sqlite db; public string Path {get;private set;}
-  public Store(string path) {
-   Path=System.IO.Path.GetFullPath(path); Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)); db=new Sqlite(Path);
-   db.Query("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",0);
-   db.Query("CREATE TABLE IF NOT EXISTS reports (date TEXT PRIMARY KEY, payload TEXT NOT NULL)",0);
-   string ver=Get("schema_version"); if(ver!=null && ver!="1") {Dispose(); throw new IOException("Unsupported database version: "+ver);} Set("schema_version","1");
-  }
-  public string Get(string key) {var rows=db.Query("SELECT value FROM meta WHERE key=?",1,key);return rows.Count==0?null:rows[0][0];}
-  public void Set(string key,string value) {db.Query("INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)",0,key,value);}
-  public void DeleteDraft() {db.Query("DELETE FROM meta WHERE key='draft'",0);}
-  public FleetConfig Fleet {get {return Codec.Read<FleetConfig>(Get("fleet"));} set {Set("fleet",Codec.Json(value));}}
-  public List<Report> Reports() {return db.Query("SELECT payload FROM reports ORDER BY date DESC",1).Select(r=>Codec.Read<Report>(r[0])).ToList();}
-  public void Save(Report report,bool isNew) {
-   report.Saved=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"); db.Query("BEGIN IMMEDIATE",0);
-   try {
-    if(isNew) db.Query("INSERT INTO reports(date,payload) VALUES(?,?)",0,report.Date,Codec.Json(report));
-    else { if(!db.Query("SELECT date FROM reports WHERE date=?",1,report.Date).Any()) throw new IOException("The original report no longer exists."); db.Query("UPDATE reports SET payload=? WHERE date=?",0,Codec.Json(report),report.Date); }
-    DeleteDraft(); db.Query("COMMIT",0);
-   } catch {db.Query("ROLLBACK",0); throw;}
-  }
-  public void Backup(string destination) { if(System.IO.Path.GetFullPath(destination).Equals(Path,StringComparison.OrdinalIgnoreCase)) throw new IOException("Choose a different backup path."); File.Copy(Path,destination,true); }
-  public static void ValidateBackup(string path) {
-   using(var check=new Sqlite(path)) {
-    var integrity=check.Query("PRAGMA integrity_check",1); if(integrity.Count!=1 || integrity[0][0]!="ok") throw new IOException("Database integrity check failed.");
-    var version=check.Query("SELECT value FROM meta WHERE key='schema_version'",1); if(version.Count!=1 || version[0][0]!="1") throw new IOException("This is not a supported Fleet Monitor backup.");
-    var config=check.Query("SELECT value FROM meta WHERE key='fleet'",1); if(config.Count!=1) throw new IOException("Missing fleet configuration."); var fleet=Codec.Read<FleetConfig>(config[0][0]);
-    if(fleet==null || fleet.Services==null || fleet.Vessels==null || fleet.Services.Count==0 || fleet.Services.Distinct().Count()!=fleet.Services.Count || fleet.Vessels.Select(v=>v.Id).Distinct().Count()!=fleet.Vessels.Count) throw new IOException("Invalid fleet data.");
-    foreach(var row in check.Query("SELECT date,payload FROM reports",2)) { var r=Codec.Read<Report>(row[1]); DateTime day; if(r==null || r.Date!=row[0] || !DateTime.TryParseExact(r.Date,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out day) || r.Services==null || r.Vessels==null || r.Vessels.Any(v=>v.Services==null || v.Equipment==null || !Logic.OverallChoices.Contains(v.Override) || v.Services.Values.Any(s=>!Logic.Statuses.Contains(s)))) throw new IOException("Invalid report data."); }
-   }
-  }
-  public void Dispose() {if(db!=null) {db.Dispose();db=null;}}
-  public void Seed() {
-   if(Get("fleet")!=null) return;
-   string[] names={"Aether","Apate","Briont","Ethera","Guanyin","Manaslu","Mishell","Myra","Tagor","Prospera","ToaPayoh"};
-   var fleet=new FleetConfig { Services=new List<string>{"VSAT","OneWeb","Iridium Certus","DID"}, Vessels=names.Select((n,i)=>new Vessel{Name=n,Order=i+1}).ToList() };
-   var r=Logic.NewReport(fleet,null,DateTime.Today.ToString("yyyy-MM-dd"));
-   foreach(var v in r.Vessels) {
-    if(new[]{"Apate","Briont","Guanyin","Prospera"}.Contains(v.Name)) {v.Override="Online"; continue;}
-    v.Services["VSAT"]="Online";v.Services["OneWeb"]="Offline";v.Services["Iridium Certus"]="Online";v.Services["DID"]="Online";
-    if(v.Name=="Aether") {v.Location="Aegean Sea";v.Remarks="OW not delivered";}
-    if(v.Name=="Ethera") {v.Location="Moored alongside at Zeebrugge Port";v.Remarks="OW not delivered";}
-    if(v.Name=="Manaslu") {v.Services["Iridium Certus"]="Offline";v.Location="OPL Giresun";v.Remarks="As per ISP, OneWeb issue related to GPS jamming";}
-    if(v.Name=="Mishell") {v.Services["VSAT"]="Offline";v.Services["OneWeb"]="Online";v.Location="Proceeding to IST";v.Remarks="VSAT issue related to iDirect modem and should be replaced, new modem delivered to the vessel, installation in progress";}
-    if(v.Name=="Myra") {v.Services["Iridium Certus"]="Offline/Not Installed";v.Location="At anchorage D, Black Sea";v.Remarks="OW not delivered";}
-    if(v.Name=="Tagor") {v.Location="OPL Port Said";v.Remarks="OW not delivered";}
-    if(v.Name=="ToaPayoh") {v.Services["VSAT"]="Offline";v.Services["OneWeb"]="Online";v.Location="OPL Sinop; stopped outside HRA due to drone attacks";v.Remarks="OW not delivered";}
-   }
-   db.Query("BEGIN IMMEDIATE",0); try {Fleet=fleet; r.Saved=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");db.Query("INSERT INTO reports(date,payload) VALUES(?,?)",0,r.Date,Codec.Json(r));db.Query("COMMIT",0);} catch {db.Query("ROLLBACK",0);throw;}
-  }
-  public void Seed(SeedPackage package) {
-   if(Get("fleet")!=null)return;
-   if(package==null || package.Fleet==null || package.InitialReport==null)throw new IOException("Invalid initial fleet template.");
-   var fleet=Codec.Clone(package.Fleet);var report=Codec.Clone(package.InitialReport);
-   if(fleet.Services==null || fleet.Services.Count==0 || fleet.Services.Any(s=>string.IsNullOrWhiteSpace(s) || s.Length>35 || s.Any(c=>!char.IsLetterOrDigit(c)&&c!=' '&&c!='-'&&c!='_')) || fleet.Services.Distinct(StringComparer.OrdinalIgnoreCase).Count()!=fleet.Services.Count)throw new IOException("Invalid initial service types.");
-   if(fleet.Vessels==null || fleet.Vessels.Count==0 || fleet.Vessels.Any(v=>string.IsNullOrWhiteSpace(v.Id) || string.IsNullOrWhiteSpace(v.Name) || v.Equipment==null) || fleet.Vessels.Select(v=>v.Id).Distinct().Count()!=fleet.Vessels.Count || fleet.Vessels.Select(v=>v.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=fleet.Vessels.Count)throw new IOException("Invalid initial vessel list.");
-   if(report.Services==null || !report.Services.SequenceEqual(fleet.Services) || report.Vessels==null || report.Vessels.Count!=fleet.Vessels.Count || report.Vessels.Select(v=>v.VesselId).Distinct().Count()!=fleet.Vessels.Count)throw new IOException("Initial report does not match the fleet.");
-   foreach(var row in report.Vessels) {
-    var vessel=fleet.Vessels.FirstOrDefault(v=>v.Id==row.VesselId);
-    if(vessel==null || row.Name!=vessel.Name || row.Equipment==null || row.Services==null || !row.Services.Keys.OrderBy(s=>s).SequenceEqual(fleet.Services.OrderBy(s=>s)) || row.Services.Values.Any(s=>!Logic.Statuses.Contains(s)) || !Logic.OverallChoices.Contains(row.Override))throw new IOException("Invalid initial report statuses.");
-   }
-   report.Date=DateTime.Today.ToString("yyyy-MM-dd");report.Saved=DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-   db.Query("BEGIN IMMEDIATE",0);try {Fleet=fleet;db.Query("INSERT INTO reports(date,payload) VALUES(?,?)",0,report.Date,Codec.Json(report));db.Query("COMMIT",0);}catch{db.Query("ROLLBACK",0);throw;}
-  }
- }
+
 }

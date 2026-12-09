@@ -28,7 +28,7 @@ namespace FleetMonitor {
      store.Set("draft",Codec.Json(new Draft{Report=next,IsNew=true}));Check(Codec.Read<Draft>(store.Get("draft")).Report.Vessels[0].Remarks==next.Vessels[0].Remarks,"draft unicode round trip");
      store.Save(next,true);Check(store.Get("draft")==null,"save clears draft atomically");Check(store.Reports().Count==2,"separate report snapshots");
      Check(store.Reports().Single(r=>r.Date==seed.Date).Vessels[0].Services["OneWeb"]=="Offline","previous date retained");
-     bool duplicate=false;try{store.Save(next,true);}catch{duplicate=true;}Check(duplicate && store.Reports().Count==2,"prevent new-report overwrite");
+     bool duplicate=false;try{store.Save(next,true);}catch{duplicate=true;}Check(duplicate && store.Reports().Count==2,"prevent duplicate report IDs");
      seed.Vessels[0].Location="Edited historical location";store.Save(seed,false);Check(store.Reports().Single(r=>r.Date==next.Date).Vessels[0].Location!="Edited historical location","historical edit isolation");
      string compare=Logic.Compare(seed,next);Check(compare.Contains("OneWeb: Offline → Online") && compare.Contains("Remarks:"),"comparison details");
      string csv=Logic.Csv(next);Check(csv.Contains("\"\"quoted\"\"") && csv.Contains("Report Date"),"CSV escaping");next.Vessels[0].Remarks="=SUM(1,1)";Check(Logic.Csv(next).Contains("'=SUM"),"CSV formula protection");
@@ -64,6 +64,8 @@ namespace FleetMonitor {
     Check(Program.DatabasePath(appRoot,directory)==Path.Combine(appRoot,"Data","fleet.db"),"portable data path retained");
     File.WriteAllText(Path.Combine(appRoot,"installed.mode"),"1");Check(Program.DatabasePath(appRoot,directory)==Path.Combine(directory,"Fleet Connectivity Monitor","Data","fleet.db"),"installed data separate from binaries");
     checks+=UpdateTests.Run(directory,setupPath);
+    checks+=WorkspaceChecks.Run(Path.Combine(directory,"workspace"));
+    checks+=Controller.RunWorkspaceChecks(Path.Combine(directory,"workspace-ui"));
     checks+=SingleClickEditingTests.Run();
     File.WriteAllText(log,"PASS: "+checks+" checks\r\n"+DateTime.Now.ToString("s"),new UTF8Encoding(true));return 0;
    } catch(Exception ex) {File.WriteAllText(log,ex.ToString(),new UTF8Encoding(true));return 1;}

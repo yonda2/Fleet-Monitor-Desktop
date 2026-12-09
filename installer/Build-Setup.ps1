@@ -6,7 +6,7 @@ $compiler = Join-Path $framework 'csc.exe'
 $buildRoot = Join-Path $PSScriptRoot 'build'
 New-Item -ItemType Directory -Force -Path $buildRoot | Out-Null
 $builder = Join-Path $buildRoot 'SeedBuilder.exe'
-& $compiler /nologo /target:exe /platform:x64 ('/out:' + $builder) ('/reference:' + (Join-Path $framework 'System.Web.Extensions.dll')) (Join-Path $PSScriptRoot 'SeedBuilder.cs') (Join-Path $appRoot 'src\Core.cs')
+& $compiler /nologo /target:exe /platform:x64 ('/out:' + $builder) ('/reference:' + (Join-Path $framework 'System.Web.Extensions.dll')) (Join-Path $PSScriptRoot 'SeedBuilder.cs') (Join-Path $appRoot 'src\Core.cs') (Join-Path $appRoot 'src\Domain.cs') (Join-Path $appRoot 'src\Storage.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Seed builder compilation failed' }
 $initialFleet = Join-Path $appRoot 'build\InitialFleet.json'
 $baseline = Join-Path $buildRoot ('baseline-' + [Guid]::NewGuid().ToString('N') + '.db')
@@ -16,7 +16,7 @@ $stage = Join-Path $buildRoot ('payload-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 Copy-Item -LiteralPath (Join-Path $appRoot 'build\FleetMonitor.exe'),(Join-Path $appRoot 'build\FleetMonitor.exe.config'),(Join-Path $appRoot 'build\UpdateSource.json'),$initialFleet -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'README.txt') -Destination $stage
-[System.IO.File]::WriteAllText((Join-Path $stage 'installed.mode'),'FleetConnectivityMonitor:1')
+[System.IO.File]::WriteAllText((Join-Path $stage 'installed.mode'),'FleetConnectivityMonitor:2')
 $payload = Join-Path $buildRoot 'Payload.zip'
 Compress-Archive -LiteralPath @(Get-ChildItem -LiteralPath $stage -File | ForEach-Object {$_.FullName}) -DestinationPath $payload -Force
 $version = [System.Reflection.AssemblyName]::GetAssemblyName((Join-Path $appRoot 'build\FleetMonitor.exe')).Version.ToString(3)

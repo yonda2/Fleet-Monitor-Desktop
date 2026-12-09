@@ -10,8 +10,8 @@ using System.Windows.Markup;
 using System.Windows.Threading;
 [assembly: AssemblyTitle("Fleet Connectivity Monitor Setup")]
 [assembly: AssemblyProduct("Fleet Connectivity Monitor")]
-[assembly: AssemblyVersion("1.2.2.0")]
-[assembly: AssemblyFileVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 namespace FleetSetup {
  public static class Setup {
   [STAThread] public static int Main(string[] args) {

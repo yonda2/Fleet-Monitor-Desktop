@@ -27,3 +27,12 @@ and uninstall. Initial fleet configuration is used only for a new database.
 The initial list contains the supplied 31 vessels; no live database is tracked.
 
 See UPDATES-README-RU.txt and installer\README.txt for usage and deployment details.
+
+VERSION 1.3 WORKSPACE
+Personal vessel lists consistently scope dashboard counts, history, CSV and WhatsApp.
+Reports have independent IDs and timestamps, saved revision history and restoration.
+Known connectivity availability is separated from data coverage; manual statuses
+show calculation explanations and conflict warnings. Vessel details include full
+notes, per-service issue durations, equipment and confirmation times. Undo/redo,
+Ctrl+S, active-cell cancellation and daily backups improve routine reporting.
+Existing v1 databases are backed up and migrated atomically to v2 without reseeding.
